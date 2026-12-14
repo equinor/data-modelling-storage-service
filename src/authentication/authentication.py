@@ -62,13 +62,18 @@ def decode_jwt(jwt_token: str) -> dict:
             # 'verify_aud': tokens without an 'aud' claim are accepted, as before. PyJWT's own audience check
             # would reject them, so the audience is checked below instead.
             # 'verify_iat': a token must not be rejected as "issued in the future" just because the clock of
-            # the auth server is slightly ahead of ours.
+            # the auth server is slightly ahead of ours. The format of the claim is checked below.
             payload = jwt.decode(
                 jwt_token, key, algorithms=["RS256"], options={"verify_aud": False, "verify_iat": False}
             )
         except (jwt.InvalidSignatureError, jwt.InvalidAlgorithmError) as ex:
             error = ex  # Not signed with this key. Try the next one.
             continue
+        if "iat" in payload:
+            try:
+                int(payload["iat"])
+            except (TypeError, ValueError, OverflowError) as ex:
+                raise jwt.InvalidIssuedAtError("Issued At claim (iat) must be an integer.") from ex
         if "aud" in payload:
             audiences = payload["aud"] if isinstance(payload["aud"], list) else [payload["aud"]]
             if not all(isinstance(audience, str) for audience in audiences):

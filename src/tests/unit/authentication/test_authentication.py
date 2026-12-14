@@ -80,6 +80,10 @@ class AuthWithJwtTestCase(unittest.TestCase):
         user = authentication.auth_with_jwt(self.token(iat=int(time.time()) + 30))
         self.assertEqual(user.user_id, "user-oid")
 
+    def test_rejects_token_with_malformed_issued_at(self):
+        for issued_at in ("not-a-time", None, [1]):
+            self.assert_rejected(self.token(iat=issued_at))
+
     def test_rejects_token_signed_with_unknown_key(self):
         self.assert_rejected(self.token(key=self.unknown_key))
 
