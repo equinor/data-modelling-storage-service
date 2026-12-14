@@ -1,4 +1,4 @@
-from jose import jwt
+import jwt
 
 from authentication.models import User
 
@@ -34,7 +34,7 @@ Ps2+z0zvD9eqCcQ4YrrqXGM=
 -----END PRIVATE KEY-----
 """
 
-# Python-jose require public keys instead of x509 certs.
+# PyJWT requires public keys instead of x509 certs.
 # Convert cert to pub key with: 'openssl x509 -pubkey -noout < server.cert'
 mock_rsa_public_key = """
 -----BEGIN PUBLIC KEY-----

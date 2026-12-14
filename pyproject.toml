@@ -18,7 +18,7 @@ python-multipart = "^0.0.31"
 uvicorn = "^0.41.0"
 click = ">8.0.0"
 aiofiles = "^25.1.0"
-python-jose = "^3.3.0"
+pyjwt = {extras = ["crypto"], version = "^2.15.1"}
 cachetools = "^7.0.2"
 cryptography = "^50.0.0"
 cffi = "^2.0.0"
