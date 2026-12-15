@@ -1,8 +1,8 @@
 import httpx
+import jwt
 from cachetools import TTLCache, cached
 from fastapi import Security
 from fastapi.security import APIKeyHeader, OAuth2AuthorizationCodeBearer
-from jose import JWTError, jwt
 from starlette import status
 from starlette.exceptions import HTTPException
 
@@ -49,20 +49,53 @@ def fetch_openid_configuration() -> dict:
         raise credentials_exception from ex
 
 
+def decode_jwt(jwt_token: str) -> dict:
+    # If TEST_TOKEN is true, we are running tests. Use the self-signed keys. If not, get keys from auth server.
+    if config.TEST_TOKEN:
+        keys: list = [mock_rsa_public_key]
+    else:
+        keys = jwt.PyJWKSet.from_dict({"keys": fetch_openid_configuration()["jwks"]}).keys
+
+    error: jwt.PyJWTError = jwt.InvalidSignatureError("Signature verification failed")
+    for key in keys:
+        try:
+            # 'verify_aud': tokens without an 'aud' claim are accepted, as before. PyJWT's own audience check
+            # would reject them, so the audience is checked below instead.
+            # 'verify_iat': a token must not be rejected as "issued in the future" just because the clock of
+            # the auth server is slightly ahead of ours. The format of the claim is checked below.
+            payload = jwt.decode(
+                jwt_token, key, algorithms=["RS256"], options={"verify_aud": False, "verify_iat": False}
+            )
+        except (jwt.InvalidSignatureError, jwt.InvalidAlgorithmError) as ex:
+            error = ex  # Not signed with this key. Try the next one.
+            continue
+        if "iat" in payload:
+            try:
+                int(payload["iat"])
+            except (TypeError, ValueError, OverflowError) as ex:
+                raise jwt.InvalidIssuedAtError("Issued At claim (iat) must be an integer.") from ex
+        if "aud" in payload:
+            audiences = payload["aud"] if isinstance(payload["aud"], list) else [payload["aud"]]
+            if not all(isinstance(audience, str) for audience in audiences):
+                raise jwt.InvalidAudienceError("Invalid claim format in token")
+            if config.AUTH_AUDIENCE not in audiences:
+                raise jwt.InvalidAudienceError("Audience doesn't match")
+        return payload
+    raise error
+
+
 def auth_with_jwt(jwt_token: str = Security(oauth2_scheme)) -> User:
     if not config.AUTH_ENABLED:
         return User.default()
-    # If TEST_TOKEN is true, we are running tests. Use the self-signed keys. If not, get keys from auth server.
-    key = mock_rsa_public_key if config.TEST_TOKEN else {"keys": fetch_openid_configuration()["jwks"]}
 
     try:
-        payload = jwt.decode(jwt_token, key, algorithms=["RS256"], audience=config.AUTH_AUDIENCE)
+        payload = decode_jwt(jwt_token)
         if config.MICROSOFT_AUTH_PROVIDER in payload["iss"]:
             # Azure AD uses an oid string to uniquely identify users. Each user has a unique oid value.
             user = User(user_id=payload["oid"], **payload)
         else:
             user = User(user_id=payload["sub"], **payload)
-    except JWTError as ex:
+    except jwt.PyJWTError as ex:
         logger.warning(ex)
         raise credentials_exception from ex
 
