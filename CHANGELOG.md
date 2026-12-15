@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.29.1](https://github.com/equinor/data-modelling-storage-service/compare/v1.29.0...v1.29.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* reject access tokens with a malformed iat claim ([dfb7ae0](https://github.com/equinor/data-modelling-storage-service/commit/dfb7ae01c1ea6a84b12d0ca8d24cab56be51e5a1))
+* remove build tools from the prod image and update vulnerable dependencies ([719959e](https://github.com/equinor/data-modelling-storage-service/commit/719959ef1b87822708363de5f7e49efaebee3a34))
+* validate access tokens with PyJWT instead of python-jose ([52d0401](https://github.com/equinor/data-modelling-storage-service/commit/52d04017f643a858b908c71799fc57efdbc16ddb))
+
 ## [1.29.0](https://github.com/equinor/data-modelling-storage-service/compare/v1.28.4...v1.29.0) (2026-08-06)
 
 
